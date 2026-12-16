@@ -2,6 +2,33 @@
 
 Production-oriented, **OpenAI-compatible** inference gateway that routes each prompt to **local SLMs (Ollama)** or **frontier cloud APIs** using deterministic, explainable rules: PII guardrails, complexity scoring, and token thresholds—tuned via YAML, not code changes.
 
+## Routing architecture
+
+```mermaid
+flowchart TD
+  A[Incoming /v1/chat/completions] --> B[Flatten messages + token estimate]
+  B --> C{PII / secrets detected?}
+  C -->|yes| L[Route LOCAL\nreason: pii_detected]
+  C -->|no| D{Input tokens >= cloud_escalate_tokens?}
+  D -->|yes| CL[Route CLOUD\nreason: high_token_count]
+  D -->|no| E{Complexity score >= escalate_score?}
+  E -->|yes| CL2[Route CLOUD\nreason: high_complexity]
+  E -->|no| F{Operational task keyword?}
+  F -->|yes| L2[Route LOCAL\nreason: operational_task]
+  F -->|no| G[Route LOCAL\nlow complexity / default]
+  L --> H[Ollama or Mock backend]
+  L2 --> H
+  G --> H
+  CL --> I[OpenAI-compatible cloud]
+  CL2 --> I
+  H --> J[Telemetry + response headers]
+  I --> J
+```
+
+![slm-router CLI workflow](assets/demo.gif)
+
+![explain + simulate telemetry](assets/cli-telemetry.svg)
+
 ## Quickstart (zero API keys)
 
 ```bash
@@ -46,29 +73,6 @@ print(client.chat.completions.create(
 ```bash
 export OPENAI_BASE_URL=http://localhost:8080/v1
 export OPENAI_API_KEY=local
-```
-
-## Routing decision flow
-
-```mermaid
-flowchart TD
-  A[Incoming /v1/chat/completions] --> B[Flatten messages + token estimate]
-  B --> C{PII / secrets detected?}
-  C -->|yes| L[Route LOCAL\nreason: pii_detected]
-  C -->|no| D{Input tokens >= cloud_escalate_tokens?}
-  D -->|yes| CL[Route CLOUD\nreason: high_token_count]
-  D -->|no| E{Complexity score >= escalate_score?}
-  E -->|yes| CL2[Route CLOUD\nreason: high_complexity]
-  E -->|no| F{Operational task keyword?}
-  F -->|yes| L2[Route LOCAL\nreason: operational_task]
-  F -->|no| G[Route LOCAL\nlow complexity / default]
-  L --> H[Ollama or Mock backend]
-  L2 --> H
-  G --> H
-  CL --> I[OpenAI-compatible cloud]
-  CL2 --> I
-  H --> J[Telemetry + response headers]
-  I --> J
 ```
 
 ## Policy configuration
